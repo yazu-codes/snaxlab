@@ -59,6 +59,20 @@ The card reader runs on an **Android phone or tablet in Chrome**, using Chrome's
 
 The web *Counter* page in the dashboard still works too. It accepts a USB keyboard-mode reader or QR scanner, and it looks up both the NFC serial and the QR card code. Note that some USB readers type the UID in a different format (decimal or reversed byte order). If you mix USB readers with the tablet, link cards with the same kind of device you'll read them with.
 
+## Android app (SNAX Reader APK)
+
+The native app lives in `android/` (Kotlin, no third-party libraries). It reads the card's chip UID with Android NFC reader mode, which works with NTAG and other ISO 14443 cards on Xiaomi/HyperOS and other phones. It talks to the same `/api/reader/*` endpoints as the web reader, and the features are the same: green/red screen with tone and vibration, today's meal and allergies, mark collected, link new cards, BG/EN.
+
+**Build:** every push that touches `android/` runs *Actions → Android reader APK*. Download `snax-reader-apk` from the run's *Artifacts* (a zip containing the APK).
+
+**Signing:** add repo secrets `SNAX_KEYSTORE_B64` (base64 of a `.jks`) and `SNAX_KEYSTORE_PASSWORD` (alias `snaxreader`). Without them, each build is signed with a throwaway debug key, and you must uninstall the old app before installing a newer one.
+
+**Installing on Xiaomi:**
+1. Copy the APK to the phone and open it. Allow *Install unknown apps* for the file manager or browser. If HyperOS shows a security scan, tap *Continue installation*.
+2. *Settings → Connection & sharing → NFC*: on.
+3. Open **SNAX Reader**, then type the 8-letter code from *Owner → NFC readers*. Or scan the "Android app" QR with the Xiaomi Scanner and open the link with SNAX Reader. The server address defaults to `https://snaxlab.bg` and can be changed on the pairing screen.
+4. Recommended: *Settings → Apps → SNAX Reader → Battery saver → No restrictions*. The app keeps the screen on while it's open.
+
 ## Local development
 
 ```bash
