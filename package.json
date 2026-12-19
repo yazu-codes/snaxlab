@@ -12,7 +12,8 @@
     "cron": "tsx --conditions=react-server scripts/cron.ts",
     "test": "tsx --test lib/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "release": "tsx scripts/migrate.ts && tsx scripts/seed.ts"
+    "release": "tsx scripts/migrate.ts && tsx scripts/seed.ts",
+    "demo": "tsx scripts/demo.ts"
   },
   "dependencies": {
     "@auth/drizzle-adapter": "^1.11.3",

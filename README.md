@@ -119,6 +119,12 @@ Optional extras (set them with `railway variable set … --service web`): `AUTH_
 
 Without Resend, sign-in links are printed in the web service logs (`railway logs --service web`).
 
+## Demo data
+
+`demo-data.bat` (after `setup-railway.bat`) creates a demo family on Railway: parent `demo.parent@snaxlab.test` (password printed) with three children. Мила has a gluten allergy and a paid subscription with meals chosen; Борис has milk and eggs allergies and a payment pending; Ема has no allergies, no subscription and one card purchase. It adds demo menu items and daily menus only if the menu is empty. Running it again replaces the family; `demo-data.bat remove` deletes it. Locally: `npm run demo` / `npm run demo -- --remove`.
+
+It connects through Postgres' public address if it has one; otherwise it runs inside the web service with `railway ssh`.
+
 ## Branding
 
 Colours and fonts are placeholder tokens at the top of `app/globals.css` (`--color-brand`, `--font-display`, …), and the wordmark is in `components/Logo.tsx`. Swap those when the brand assets are ready.

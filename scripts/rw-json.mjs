@@ -6,6 +6,7 @@
  *   project-id <name>      print the id of the project called <name>  (exit 1 if none)
  *   has-service <name>     exit 0 if a service called <name> exists
  *   has-key <KEY>          exit 0 if a variable KEY exists
+ *   get-key <KEY>          print the value of variable KEY            (exit 1 if none)
  *   railway-domain         print the *.up.railway.app domain          (exit 1 if none)
  *   latest-status          print status of the newest deployment (exit 1 if none)
  *   latest-id              print id of the newest deployment     (exit 1 if none)
@@ -97,6 +98,14 @@ switch (cmd) {
       objs.some((o) => Object.prototype.hasOwnProperty.call(o, arg)) ||
       objs.some((o) => same(o.name, arg) || same(o.key, arg));
     process.exit(found ? 0 : 1);
+    break;
+  }
+  case "get-key": {
+    const direct = objs.find((o) => typeof o[arg] === "string");
+    const named = objs.find((o) => (same(o.name, arg) || same(o.key, arg)) && typeof o.value === "string");
+    const v = direct ? direct[arg] : named?.value;
+    if (!v) process.exit(1);
+    process.stdout.write(v);
     break;
   }
   case "railway-domain": {
