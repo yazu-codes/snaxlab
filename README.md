@@ -10,6 +10,7 @@ Bakery platform: free membership cards, a monthly meal subscription for school k
 |---|---|---|
 | Landing page `/` | everyone | How it works, the three price tiers, sign-up |
 | My family | parents | Add kids (grade 1–8) and allergies, request a month, choose or skip meals until the cutoff, QR card |
+| NFC reader app `/reader` | counter tablet | Android + Chrome: tap card → green/red + beep, today's meal, mark collected, link new cards |
 | Counter | staff | Tap NFC card / scan QR → card valid, allergies, today's meal, "Collected", record card purchases, new adult cards, link physical cards |
 | Kitchen | staff | Prep counts per item and per-child list with allergy flags, printable |
 | Owner | owner | Daily menu (up to 6 options + default), menu items & prices, payments (cash confirmation), members, closed days, sales, settings, staff roles |
@@ -25,9 +26,38 @@ Bakery platform: free membership cards, a monthly meal subscription for school k
 - Items containing a child's allergens are **hidden** from that child. Allergy data needs the parent's consent tick (GDPR special-category data).
 - **Cards:** every member has a random `cardCode` (shown as QR) and an optional `nfcUid` for the physical chip. Neither holds personal data — only an ID.
 
-## NFC reader
+## NFC reader app (`/reader`)
 
-Use any USB NFC reader in **keyboard-emulation mode** (it "types" the card UID and Enter). The counter page keeps its input focused, so tapping a card looks it up. UIDs are normalised (spaces, colons, dashes removed, upper-case). The same field accepts a USB QR scanner, and Chrome/Android can scan QR with the camera.
+The card reader runs on an **Android phone or tablet in Chrome**, using Chrome's built-in NFC (Web NFC). No extra hardware is needed. iPhones and desktop browsers can't do this, and the page tells you so.
+
+**Cards:** NTAG213/215/216. The reader uses the chip's serial number (e.g. `04:A2:3F:…`, stored as `04A23F…`). Nothing is written to the card.
+
+**Pairing a device**
+1. Owner → *NFC readers* → enter a name ("Counter tablet") → *Add reader*. A QR code and an 8-letter code appear, valid for 15 minutes and usable once.
+2. On the tablet, scan the QR with the camera and open it in Chrome, or go to `https://snaxlab.bg/reader` and type the code.
+3. Optional: Chrome menu → *Add to Home screen*. It then opens full-screen like an app.
+4. Tap **Start reading** and allow NFC. The screen stays awake.
+
+**At the counter**
+- Tap a card: the screen turns **green** with a high beep when the card is valid. It shows the name, grade, allergies and today's meal. Press *Hand over* to mark the meal collected.
+- The screen turns **red** with a low buzz for an unknown or inactive card, or if today's meal was already collected (with the time).
+- After 20 seconds it returns to "Tap a card". The same card is ignored for 2.5 s, so a long tap doesn't register twice.
+- **Link a new card:** search a name, pick the person, tap the blank card. A card that already belongs to someone else is refused.
+
+**Security:** each device gets its own random token. Only its hash is stored, and the token is sent as `Authorization: Bearer rdr_…`. A device can only look up a tapped card, mark a meal collected and (if allowed) link cards. It can't list members, see parents or touch payments. *Revoke* cuts a device off instantly. *New pairing code* also invalidates the current device.
+
+**API** (all `Authorization: Bearer <token>` except pairing):
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| POST | `/api/reader/pair` | `{ code }` | `{ token, name, canLink }` |
+| GET | `/api/reader/me` | | `{ name, canLink }` |
+| POST | `/api/reader/lookup` | `{ uid }` | member, allergies, today's meal |
+| POST | `/api/reader/collect` | `{ orderId, memberId }` | updated result |
+| GET | `/api/reader/search?q=` | | members (needs link permission) |
+| POST | `/api/reader/link` | `{ memberId, uid }` | `{ ok, error? }` |
+
+The web *Counter* page in the dashboard still works too. It accepts a USB keyboard-mode reader or QR scanner, and it looks up both the NFC serial and the QR card code. Note that some USB readers type the UID in a different format (decimal or reversed byte order). If you mix USB readers with the tablet, link cards with the same kind of device you'll read them with.
 
 ## Local development
 

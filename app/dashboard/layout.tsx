@@ -21,6 +21,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       ["/dashboard/owner/members", n.members],
       ["/dashboard/owner/calendar", n.calendar],
       ["/dashboard/owner/sales", n.sales],
+      ["/dashboard/owner/readers", n.readers],
       ["/dashboard/owner/settings", n.settings],
     );
   return (

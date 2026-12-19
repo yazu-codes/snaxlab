@@ -1,80 +1,31 @@
 "use server";
-import { and, asc, eq, ilike, or } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { requireRole } from "@/lib/guard";
 import {
-  findMemberByCard,
+  type LookupResult,
+  describeMember,
+  linkNfc,
+  lookupByCard,
   markCollected,
   newCardCode,
   normaliseUid,
   recordPurchase,
-  todaysOrder,
+  searchMembersByName,
 } from "@/lib/services";
 
-export type LookupResult =
-  | { ok: false; reason: "notFound" | "inactive" }
-  | {
-      ok: true;
-      member: {
-        id: string;
-        type: "CHILD" | "ADULT";
-        name: string;
-        grade: number | null;
-        hasNfc: boolean;
-      };
-      allergens: { nameBg: string; nameEn: string }[];
-      today: null | {
-        orderId: string;
-        status: "PLANNED" | "SKIPPED" | "COLLECTED";
-        collectedAt: string | null;
-        item: null | { nameBg: string; nameEn: string };
-      };
-    };
+export type { LookupResult };
 
 export async function lookupCard(raw: string): Promise<LookupResult> {
   await requireRole("STAFF");
-  if (!raw.trim()) return { ok: false, reason: "notFound" };
-  const m = await findMemberByCard(raw);
-  if (!m) return { ok: false, reason: "notFound" };
-  if (!m.active) return { ok: false, reason: "inactive" };
-  return describe(m.id);
-}
-
-async function describe(memberId: string): Promise<LookupResult> {
-  const [m] = await db.select().from(s.members).where(eq(s.members.id, memberId));
-  if (!m) return { ok: false, reason: "notFound" };
-  const allergens = await db
-    .select({ nameBg: s.allergens.nameBg, nameEn: s.allergens.nameEn })
-    .from(s.memberAllergens)
-    .innerJoin(s.allergens, eq(s.allergens.id, s.memberAllergens.allergenId))
-    .where(eq(s.memberAllergens.memberId, m.id));
-  const t = m.type === "CHILD" ? await todaysOrder(m.id) : null;
-  return {
-    ok: true,
-    member: {
-      id: m.id,
-      type: m.type,
-      name: `${m.firstName} ${m.lastName}`.trim(),
-      grade: m.grade,
-      hasNfc: Boolean(m.nfcUid),
-    },
-    allergens,
-    today: t
-      ? {
-          orderId: t.order.id,
-          status: t.order.status,
-          collectedAt: t.order.collectedAt?.toISOString() ?? null,
-          item: t.item ? { nameBg: t.item.nameBg, nameEn: t.item.nameEn } : null,
-        }
-      : null,
-  };
+  return lookupByCard(raw);
 }
 
 export async function collect(orderId: string, memberId: string) {
   const user = await requireRole("STAFF");
-  await markCollected(orderId, user.id);
-  return describe(memberId);
+  await markCollected(orderId, { userId: user.id });
+  return describeMember(memberId);
 }
 
 export async function purchase(memberId: string, lines: { menuItemId: string; qty: number }[]) {
@@ -85,31 +36,12 @@ export async function purchase(memberId: string, lines: { menuItemId: string; qt
 
 export async function searchMembers(q: string) {
   await requireRole("STAFF");
-  const term = `%${q.trim()}%`;
-  if (q.trim().length < 2) return [];
-  return db
-    .select({
-      id: s.members.id,
-      firstName: s.members.firstName,
-      lastName: s.members.lastName,
-      grade: s.members.grade,
-      type: s.members.type,
-      nfcUid: s.members.nfcUid,
-    })
-    .from(s.members)
-    .where(or(ilike(s.members.firstName, term), ilike(s.members.lastName, term), ilike(s.members.cardCode, term)))
-    .orderBy(asc(s.members.firstName))
-    .limit(10);
+  return searchMembersByName(q);
 }
 
-export async function linkCard(memberId: string, rawUid: string): Promise<{ ok: boolean; error?: "uidInUse" }> {
+export async function linkCard(memberId: string, rawUid: string) {
   await requireRole("STAFF");
-  const uid = normaliseUid(rawUid);
-  if (!uid) return { ok: false };
-  const [taken] = await db.select({ id: s.members.id }).from(s.members).where(eq(s.members.nfcUid, uid));
-  if (taken && taken.id !== memberId) return { ok: false, error: "uidInUse" };
-  await db.update(s.members).set({ nfcUid: uid }).where(eq(s.members.id, memberId));
-  return { ok: true };
+  return linkNfc(memberId, rawUid);
 }
 
 const adultSchema = z.object({

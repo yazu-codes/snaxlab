@@ -1,0 +1,13 @@
+{
+  "name": "SNAX Lab Reader",
+  "short_name": "SNAX Reader",
+  "start_url": "/reader",
+  "scope": "/reader",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#1f1a17",
+  "theme_color": "#1f1a17",
+  "icons": [
+    { "src": "/reader-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

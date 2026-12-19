@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, gte, inArray, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import {
   type ISODate,
@@ -408,10 +408,10 @@ export async function todaysOrder(memberId: string) {
   return row ?? null;
 }
 
-export async function markCollected(orderId: string, staffId: string) {
+export async function markCollected(orderId: string, by: { userId?: string; readerId?: string }) {
   const res = await db
     .update(s.mealOrders)
-    .set({ status: "COLLECTED", collectedAt: new Date(), collectedById: staffId })
+    .set({ status: "COLLECTED", collectedAt: new Date(), collectedById: by.userId ?? null, collectedByReaderId: by.readerId ?? null })
     .where(and(eq(s.mealOrders.id, orderId), eq(s.mealOrders.status, "PLANNED")))
     .returning({ id: s.mealOrders.id });
   return res.length === 1;
@@ -434,6 +434,80 @@ export async function recordPurchase(memberId: string, lines: { menuItemId: stri
     .values({ memberId, items: rows, total: total.toFixed(2), recordedById: staffId })
     .returning();
   return p;
+}
+
+export type MemberCard = {
+  ok: true;
+  member: { id: string; type: "CHILD" | "ADULT"; name: string; grade: number | null; hasNfc: boolean };
+  allergens: { nameBg: string; nameEn: string }[];
+  today: null | {
+    orderId: string;
+    status: "PLANNED" | "SKIPPED" | "COLLECTED";
+    collectedAt: string | null;
+    item: null | { nameBg: string; nameEn: string };
+  };
+};
+export type LookupResult = { ok: false; reason: "notFound" | "inactive" } | MemberCard;
+
+/** What the counter / reader shows for a member. Only what staff need. */
+export async function describeMember(memberId: string): Promise<LookupResult> {
+  const [m] = await db.select().from(s.members).where(eq(s.members.id, memberId));
+  if (!m) return { ok: false, reason: "notFound" };
+  if (!m.active) return { ok: false, reason: "inactive" };
+  const allergens = await db
+    .select({ nameBg: s.allergens.nameBg, nameEn: s.allergens.nameEn })
+    .from(s.memberAllergens)
+    .innerJoin(s.allergens, eq(s.allergens.id, s.memberAllergens.allergenId))
+    .where(eq(s.memberAllergens.memberId, m.id));
+  const t = m.type === "CHILD" ? await todaysOrder(m.id) : null;
+  return {
+    ok: true,
+    member: { id: m.id, type: m.type, name: `${m.firstName} ${m.lastName}`.trim(), grade: m.grade, hasNfc: Boolean(m.nfcUid) },
+    allergens,
+    today: t
+      ? {
+          orderId: t.order.id,
+          status: t.order.status,
+          collectedAt: t.order.collectedAt?.toISOString() ?? null,
+          item: t.item ? { nameBg: t.item.nameBg, nameEn: t.item.nameEn } : null,
+        }
+      : null,
+  };
+}
+
+export async function lookupByCard(raw: string): Promise<LookupResult> {
+  if (!raw.trim()) return { ok: false, reason: "notFound" };
+  const m = await findMemberByCard(raw);
+  if (!m) return { ok: false, reason: "notFound" };
+  return describeMember(m.id);
+}
+
+export async function searchMembersByName(q: string) {
+  if (q.trim().length < 2) return [];
+  const term = `%${q.trim()}%`;
+  return db
+    .select({
+      id: s.members.id,
+      firstName: s.members.firstName,
+      lastName: s.members.lastName,
+      grade: s.members.grade,
+      type: s.members.type,
+      nfcUid: s.members.nfcUid,
+    })
+    .from(s.members)
+    .where(and(eq(s.members.active, true), or(ilike(s.members.firstName, term), ilike(s.members.lastName, term), ilike(s.members.cardCode, term))))
+    .orderBy(asc(s.members.firstName))
+    .limit(10);
+}
+
+/** Link an NFC chip UID to a member. Refuses UIDs already used by someone else. */
+export async function linkNfc(memberId: string, rawUid: string): Promise<{ ok: boolean; error?: "uidInUse" | "invalid" }> {
+  const uid = normaliseUid(rawUid);
+  if (!uid || !/^[0-9A-Z]{4,32}$/.test(uid)) return { ok: false, error: "invalid" };
+  const [taken] = await db.select({ id: s.members.id }).from(s.members).where(eq(s.members.nfcUid, uid));
+  if (taken && taken.id !== memberId) return { ok: false, error: "uidInUse" };
+  const res = await db.update(s.members).set({ nfcUid: uid }).where(eq(s.members.id, memberId)).returning({ id: s.members.id });
+  return res.length ? { ok: true } : { ok: false, error: "invalid" };
 }
 
 // ---------- Closed days ----------

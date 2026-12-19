@@ -220,10 +220,30 @@ export const mealOrders = pgTable(
     status: orderStatusEnum("status").notNull().default("PLANNED"),
     collectedAt: timestamp("collected_at"),
     collectedById: text("collected_by_id").references(() => users.id),
+    collectedByReaderId: text("collected_by_reader_id").references(() => readers.id, { onDelete: "set null" }),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [uniqueIndex("meal_order_member_date_idx").on(t.memberId, t.date), index("meal_order_date_idx").on(t.date)],
 );
+
+// ---------- NFC reader devices ----------
+
+/**
+ * A paired counter device (Android tablet). It authenticates with a long
+ * random token; only its SHA-256 hash is stored. Pairing uses a short
+ * one-time code shown as a QR in Settings.
+ */
+export const readers = pgTable("reader", {
+  id: id(),
+  name: text("name").notNull(),
+  tokenHash: text("token_hash").unique(),
+  pairCode: text("pair_code").unique(),
+  pairExpiresAt: timestamp("pair_expires_at"),
+  canLink: boolean("can_link").notNull().default(true),
+  lastSeenAt: timestamp("last_seen_at"),
+  revokedAt: timestamp("revoked_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
 
 // ---------- Walk-in purchases by card holders ----------
 
