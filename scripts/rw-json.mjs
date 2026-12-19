@@ -1,0 +1,92 @@
+#!/usr/bin/env node
+/**
+ * Tiny JSON helper for setup-railway.bat (batch files can't parse JSON).
+ * Reads Railway CLI `--json` output on stdin.
+ *
+ *   project-id <name>      print the id of the project called <name>  (exit 1 if none)
+ *   has-service <name>     exit 0 if a service called <name> exists
+ *   has-key <KEY>          exit 0 if a variable KEY exists
+ *   railway-domain         print the *.up.railway.app domain          (exit 1 if none)
+ *   gen-secret             print a random 32-byte base64url secret     (no stdin)
+ *   version-ok <min> <v>   exit 0 if version v >= min                  (no stdin)
+ *
+ * Names are compared case-insensitively. The output shape of the CLI is
+ * searched recursively, so small format changes don't break the script.
+ */
+import { randomBytes } from "node:crypto";
+
+const [cmd, arg = "", arg2 = ""] = process.argv.slice(2);
+
+// Commands that don't read stdin.
+if (cmd === "gen-secret") {
+  process.stdout.write(randomBytes(32).toString("base64url"));
+  process.exit(0);
+}
+if (cmd === "version-ok") {
+  const parse = (v) => String(v).replace(/^v/, "").split(".").map((n) => parseInt(n, 10) || 0);
+  const [a, b] = [parse(arg2), parse(arg)];
+  for (let i = 0; i < 3; i++) {
+    if ((a[i] ?? 0) > (b[i] ?? 0)) process.exit(0);
+    if ((a[i] ?? 0) < (b[i] ?? 0)) process.exit(1);
+  }
+  process.exit(0);
+}
+
+let raw = "";
+for await (const chunk of process.stdin) raw += chunk;
+
+let data;
+try {
+  data = JSON.parse(raw.trim() || "null");
+} catch {
+  // Some CLI versions print one JSON object per line.
+  try {
+    data = raw.trim().split(/\r?\n/).filter(Boolean).map((l) => JSON.parse(l));
+  } catch {
+    process.stderr.write("rw-json: could not parse Railway CLI output\n");
+    process.exit(3);
+  }
+}
+
+/** Every object anywhere in the value, plus every string. */
+function walk(v, objs = [], strs = []) {
+  if (Array.isArray(v)) v.forEach((x) => walk(x, objs, strs));
+  else if (v && typeof v === "object") {
+    objs.push(v);
+    Object.values(v).forEach((x) => walk(x, objs, strs));
+  } else if (typeof v === "string") strs.push(v);
+  return { objs, strs };
+}
+
+const { objs, strs } = walk(data);
+const same = (a, b) => String(a ?? "").toLowerCase() === String(b ?? "").toLowerCase();
+
+switch (cmd) {
+  case "project-id": {
+    const p = objs.find((o) => same(o.name, arg) && typeof o.id === "string");
+    if (!p) process.exit(1);
+    process.stdout.write(p.id);
+    break;
+  }
+  case "has-service": {
+    const named = (o) => same(o.name, arg) || same(o.serviceName, arg);
+    process.exit(objs.some(named) ? 0 : 1);
+    break;
+  }
+  case "has-key": {
+    const found =
+      objs.some((o) => Object.prototype.hasOwnProperty.call(o, arg)) ||
+      objs.some((o) => same(o.name, arg) || same(o.key, arg));
+    process.exit(found ? 0 : 1);
+    break;
+  }
+  case "railway-domain": {
+    const d = strs.find((s) => /\.up\.railway\.app$/i.test(s.replace(/^https?:\/\//, "").replace(/\/$/, "")));
+    if (!d) process.exit(1);
+    process.stdout.write(d.replace(/^https?:\/\//, "").replace(/\/$/, ""));
+    break;
+  }
+  default:
+    process.stderr.write(`rw-json: unknown command ${cmd}\n`);
+    process.exit(2);
+}

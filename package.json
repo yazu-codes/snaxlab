@@ -5,13 +5,14 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "tsx scripts/migrate.ts && tsx scripts/seed.ts && next start -p ${PORT:-3000}",
+    "start": "next start -p ${PORT:-3000}",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/seed.ts",
     "cron": "tsx --conditions=react-server scripts/cron.ts",
     "test": "tsx --test lib/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "release": "tsx scripts/migrate.ts && tsx scripts/seed.ts"
   },
   "dependencies": {
     "@auth/drizzle-adapter": "^1.11.3",
@@ -35,10 +36,11 @@
     "@types/react-dom": "^19.3.0",
     "drizzle-kit": "^0.31.11",
     "postcss": "^8.5.35",
+    "railway": "^3.26.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   }
 }

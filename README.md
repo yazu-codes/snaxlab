@@ -91,21 +91,23 @@ Tests: `npm test` (date, pro-rating, skip/extension and cutoff rules).
 
 ## Deploying on Railway
 
-1. **New project → Deploy from GitHub repo** → `yazu-codes/snaxlab`.
-2. **Add → Database → PostgreSQL**.
-3. On the web service, set variables:
-   - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}`
-   - `AUTH_SECRET` = output of `openssl rand -base64 32`
-   - `AUTH_URL` = `https://snaxlab.bg`, `APP_URL` = `https://snaxlab.bg`, `AUTH_TRUST_HOST` = `true`
-   - `OWNER_EMAILS` = your email
-   - `RESEND_API_KEY`, `EMAIL_FROM` (verify `snaxlab.bg` in Resend first)
-   - optional `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` (redirect URI: `https://snaxlab.bg/api/auth/callback/google`)
-4. `npm start` applies migrations and seeds allergens on every deploy.
-5. **Scheduled jobs:** add a second service from the same repo with start command `npm run cron`, the same `DATABASE_URL` / Resend / `APP_URL` variables, and **Cron Schedule** `*/10 * * * *`. It runs every 10 minutes and works out Sofia time itself (DST-safe):
-   - after the reminder hour (17:00): one email to parents who haven't chosen tomorrow's meal;
-   - after the cutoff (19:00): locks tomorrow and assigns defaults.
-   The kitchen and counter screens also lock on demand, so the prep list is correct even if a cron run is missed. (Alternative: set `CRON_SECRET` and call `GET /api/cron` with `Authorization: Bearer <secret>` from any scheduler.)
-6. **Custom domain:** Settings → Networking → add `snaxlab.bg`, then create the DNS records Railway shows.
+Everything is in the repo:
+
+- **`.railway/railway.ts`** declares the infrastructure (Railway Infrastructure as Code): the `Postgres` database, the `web` service (build, migrations before each deploy, healthcheck, `snaxlab.bg` domain on port 8080) and the `cron` service (every 10 minutes: 17:00 reminders, 19:00 lock).
+- **`setup-railway.bat`** (Windows) does the whole setup and deploy. Double-click it, or run it from a terminal in the project folder. It is safe to run again, and each run:
+  1. checks Node.js 22+ and installs or updates the Railway CLI (5.42.1+ needed for IaC);
+  2. signs you in to Railway in the browser if needed;
+  3. finds the `snaxlab` project, or creates it;
+  4. checks the services `Postgres`, `web` and `cron`, and creates any that are missing;
+  5. runs `railway config apply` to set build/start commands, the cron schedule, variables and the custom domain. It refuses destructive changes;
+  6. sets secrets only if missing: `AUTH_SECRET` (generated), `OWNER_EMAILS` (asked) and `RESEND_API_KEY` (asked, optional);
+  7. adds a `*.up.railway.app` address, deploys `web` (with build logs) and `cron`, and prints the DNS records for `snaxlab.bg`.
+
+Secrets are never written to the repo. `.railway/railway.ts` lists them under `variables.ignore`, so applying it never overwrites them. To change one later, use `railway variable set KEY=value --service web` or the dashboard.
+
+Optional extras (set them with `railway variable set … --service web`): `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` for Google sign-in (redirect URI `https://snaxlab.bg/api/auth/callback/google`), and `CRON_SECRET` to enable `GET /api/cron`.
+
+Without Resend, sign-in links are printed in the web service logs (`railway logs --service web`). That's enough for your first owner login.
 
 ## Branding
 
