@@ -4,7 +4,7 @@
  * Applied by setup-railway.bat (`railway config apply`). Don't change these
  * services in the Railway dashboard: the next run would put them back.
  *
- * Secrets (AUTH_SECRET, OWNER_EMAILS, RESEND_API_KEY, Google OAuth,
+ * Secrets (AUTH_SECRET, OWNER_EMAILS, ADMIN_PASSWORD_HASH, RESEND_API_KEY, Google OAuth,
  * CRON_SECRET) are NOT in this file. setup-railway.bat sets them with
  * `railway variable set`, and they are listed under `variables.ignore` so
  * this file never overwrites or deletes them.
@@ -18,7 +18,7 @@ import { defineRailway, empty, postgres, project, service } from "railway/iac";
  */
 
 /** Variables managed outside this file (by setup-railway.bat). */
-const WEB_SECRETS = ["AUTH_SECRET", "OWNER_EMAILS", "RESEND_API_KEY", "AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET", "CRON_SECRET"];
+const WEB_SECRETS = ["AUTH_SECRET", "OWNER_EMAILS", "ADMIN_PASSWORD_HASH", "RESEND_API_KEY", "AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET", "CRON_SECRET"];
 const CRON_SECRETS = ["RESEND_API_KEY"];
 
 export default defineRailway(() => {

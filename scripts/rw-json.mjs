@@ -9,19 +9,31 @@
  *   railway-domain         print the *.up.railway.app domain          (exit 1 if none)
  *   latest-status          print status of the newest deployment (exit 1 if none)
  *   latest-id              print id of the newest deployment     (exit 1 if none)
+ *   hash-password          print a scrypt hash of $SNAX_PW            (no stdin)
  *   gen-secret             print a random 32-byte base64url secret     (no stdin)
  *   version-ok <min> <v>   exit 0 if version v >= min                  (no stdin)
  *
  * Names are compared case-insensitively. The output shape of the CLI is
  * searched recursively, so small format changes don't break the script.
  */
-import { randomBytes } from "node:crypto";
+import { randomBytes, scryptSync } from "node:crypto";
 
 const [cmd, arg = "", arg2 = ""] = process.argv.slice(2);
 
 // Commands that don't read stdin.
 if (cmd === "gen-secret") {
   process.stdout.write(randomBytes(32).toString("base64url"));
+  process.exit(0);
+}
+if (cmd === "hash-password") {
+  const pw = process.env.SNAX_PW ?? "";
+  if (pw.length < 8) {
+    process.stderr.write("rw-json: password must be at least 8 characters\n");
+    process.exit(1);
+  }
+  const salt = randomBytes(16);
+  const hash = scryptSync(pw, salt, 64, { N: 16384, r: 8, p: 1 });
+  process.stdout.write(`scrypt:16384:8:1:${salt.toString("base64url")}:${hash.toString("base64url")}`);
   process.exit(0);
 }
 if (cmd === "version-ok") {

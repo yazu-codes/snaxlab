@@ -10,7 +10,7 @@ rem    4. checks the services Postgres, web and cron, and creates any missing
 rem    5. applies .railway\railway.ts (build/start commands, cron schedule,
 rem       variables)
 rem    6. sets secrets that aren't set yet (AUTH_SECRET is generated,
-rem       you are asked for your owner email and optional Resend key)
+rem       you are asked for your owner email, admin password and Resend key)
 rem    7. adds a *.up.railway.app address
 rem    8. checks Postgres is healthy, redeploys it if not
 rem    9. deploys web, waits until it's live; if it fails because of the
@@ -130,6 +130,31 @@ if errorlevel 1 (
   echo [ok] OWNER_EMAILS set
 ) else (
   echo [ok] OWNER_EMAILS already set
+)
+
+node scripts\rw-json.mjs has-key ADMIN_PASSWORD_HASH < "%TMPJSON%"
+if errorlevel 1 (
+  echo.
+  echo  Admin password: lets the owner emails sign in with a password ^(no email needed^).
+  echo  Only a hash is stored on Railway. Press Enter to skip.
+  set "SNAX_PW="
+  set /p "SNAX_PW=Admin password (8+ characters): "
+  if defined SNAX_PW (
+    set "PWHASH="
+    for /f "delims=" %%h in ('node scripts\rw-json.mjs hash-password') do set "PWHASH=%%h"
+    set "SNAX_PW="
+    if not defined PWHASH (
+      echo [X] Could not hash the password ^(at least 8 characters^).
+      goto :fail
+    )
+    call railway variable set "ADMIN_PASSWORD_HASH=!PWHASH!" --service web --skip-deploys >nul || goto :fail
+    set "PWHASH="
+    echo [ok] Admin password set
+  ) else (
+    echo [--] Skipped admin password
+  )
+) else (
+  echo [ok] Admin password already set ^(to change it: railway variable delete ADMIN_PASSWORD_HASH --service web, then run this again^)
 )
 
 node scripts\rw-json.mjs has-key RESEND_API_KEY < "%TMPJSON%"

@@ -100,7 +100,7 @@ Everything is in the repo:
   3. finds the `snaxlab` project, or creates it;
   4. checks the services `Postgres`, `web` and `cron`, and creates any that are missing;
   5. runs `railway config apply` to set build/start commands, the cron schedule and variables. It refuses destructive changes;
-  6. sets secrets only if missing: `AUTH_SECRET` (generated), `OWNER_EMAILS` (asked) and `RESEND_API_KEY` (asked, optional);
+  6. sets secrets only if missing: `AUTH_SECRET` (generated), `OWNER_EMAILS` (asked), `ADMIN_PASSWORD_HASH` (asks for the admin password and stores only its scrypt hash) and `RESEND_API_KEY` (asked, optional);
   7. adds a `*.up.railway.app` address;
   8. checks that `Postgres` is healthy and redeploys it if it's missing, crashed or failed;
   9. deploys `web` with build logs and waits until it's live (migrations + healthcheck). If the deploy fails because the database is unreachable, it repairs `Postgres` and retries once; otherwise it prints the last log lines. Then it deploys `cron`.
@@ -113,7 +113,9 @@ Secrets are never written to the repo. `.railway/railway.ts` lists them under `v
 
 Optional extras (set them with `railway variable set … --service web`): `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` for Google sign-in (redirect URI `https://snaxlab.bg/api/auth/callback/google`), and `CRON_SECRET` to enable `GET /api/cron`.
 
-Without Resend, sign-in links are printed in the web service logs (`railway logs --service web`). That's enough for your first owner login.
+**Admin password:** the owner emails can also sign in with a password (*Login → Admin sign-in with password*). It works for `OWNER_EMAILS` only, and locks out for 15 minutes after 5 wrong tries. To change the password: `railway variable delete ADMIN_PASSWORD_HASH --service web`, then run `setup-railway.bat` again. Parents and staff keep using email links (or Google).
+
+Without Resend, sign-in links are printed in the web service logs (`railway logs --service web`).
 
 ## Branding
 

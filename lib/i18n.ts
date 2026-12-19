@@ -55,6 +55,10 @@ const en = {
     google: "Continue with Google",
     checkTitle: "Check your email",
     checkSub: "We sent you a sign-in link. It's valid for 24 hours.",
+    adminTitle: "Admin sign-in with password",
+    password: "Password",
+    adminSignIn: "Sign in",
+    badPassword: "Wrong email or password. After 5 wrong tries, wait 15 minutes.",
   },
   common: {
     save: "Save",
@@ -326,6 +330,10 @@ const bg: Dict = {
     google: "Вход с Google",
     checkTitle: "Проверете имейла си",
     checkSub: "Изпратихме ви линк за вход. Валиден е 24 часа.",
+    adminTitle: "Вход за администратор с парола",
+    password: "Парола",
+    adminSignIn: "Вход",
+    badPassword: "Грешен имейл или парола. След 5 грешни опита изчакайте 15 минути.",
   },
   common: {
     save: "Запази",

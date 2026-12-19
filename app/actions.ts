@@ -19,6 +19,17 @@ export async function emailSignIn(formData: FormData) {
   redirect("/login/check");
 }
 
+export async function passwordSignIn(formData: FormData) {
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const password = String(formData.get("password") ?? "");
+  try {
+    await signIn("admin-password", { email, password, redirect: false });
+  } catch {
+    redirect("/login?error=password");
+  }
+  redirect("/dashboard");
+}
+
 export async function googleSignIn() {
   await signIn("google", { redirectTo: "/dashboard" });
 }
