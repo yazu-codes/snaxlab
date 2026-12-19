@@ -7,7 +7,7 @@ import { Pool } from "pg";
 import * as s from "../db/schema";
 import { addDays, nextSchoolDayOnOrAfter, sofiaNow, isWeekend } from "../lib/dates";
 
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 10_000 });
 const db = drizzle(pool, { schema: s });
 
 const ALLERGENS: [string, string, string][] = [

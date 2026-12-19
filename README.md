@@ -101,7 +101,11 @@ Everything is in the repo:
   4. checks the services `Postgres`, `web` and `cron`, and creates any that are missing;
   5. runs `railway config apply` to set build/start commands, the cron schedule and variables. It refuses destructive changes;
   6. sets secrets only if missing: `AUTH_SECRET` (generated), `OWNER_EMAILS` (asked) and `RESEND_API_KEY` (asked, optional);
-  7. adds a `*.up.railway.app` address and deploys `web` (with build logs) and `cron`.
+  7. adds a `*.up.railway.app` address;
+  8. checks that `Postgres` is healthy and redeploys it if it's missing, crashed or failed;
+  9. deploys `web` with build logs and waits until it's live (migrations + healthcheck). If the deploy fails because the database is unreachable, it repairs `Postgres` and retries once; otherwise it prints the last log lines. Then it deploys `cron`.
+
+Migrations never hang: each database connection times out after 10 s, and the pre-deploy step retries for about 2 minutes before failing with `DATABASE UNREACHABLE`.
 
 The site runs on its Railway address for now. To add `snaxlab.bg` later, add it in the dashboard (web → Settings → Networking), set your DNS, and verify the domain in Resend so `EMAIL_FROM` can use it. Railway IaC can't register custom domains.
 

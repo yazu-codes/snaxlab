@@ -11,7 +11,10 @@ rem    5. applies .railway\railway.ts (build/start commands, cron schedule,
 rem       variables)
 rem    6. sets secrets that aren't set yet (AUTH_SECRET is generated,
 rem       you are asked for your owner email and optional Resend key)
-rem    7. adds a *.up.railway.app address and deploys web and cron
+rem    7. adds a *.up.railway.app address
+rem    8. checks Postgres is healthy, redeploys it if not
+rem    9. deploys web, waits until it's live; if it fails because of the
+rem       database, repairs Postgres and retries once; then deploys cron
 rem ============================================================================
 setlocal EnableExtensions EnableDelayedExpansion
 cd /d "%~dp0"
@@ -161,19 +164,53 @@ if not defined RW_DOMAIN (
 )
 if defined RW_DOMAIN echo [ok] Railway address: https://!RW_DOMAIN!
 
+rem ---------- 8. Database health ----------
+echo.
+echo [..] Checking the Postgres database...
+call :waitFor Postgres 240
+if errorlevel 1 (
+  echo [..] Postgres is not healthy - redeploying it...
+  call :repairPostgres || goto :fail
+)
+echo [ok] Postgres is running
+
+rem ---------- 9. Deploy web and watch it ----------
 echo.
 echo [..] Deploying web ^(build logs follow, this takes a few minutes^)...
 call railway up --service web --ci
 if errorlevel 1 (
-  echo [X] Web deploy failed - see the build log above.
+  echo [X] Web build failed - see the build log above.
   goto :fail
 )
-echo [ok] Web deployed
+echo [..] Build done. Waiting for migrations and the healthcheck...
+call :waitFor web 600
+if not errorlevel 1 goto :webOk
+
+echo [X] Web deploy did not become healthy. Last deploy log lines:
+call :showLogs web
+findstr /i /c:"DATABASE UNREACHABLE" /c:"ECONNREFUSED" /c:"ETIMEDOUT" /c:"ENOTFOUND" /c:"not reachable" "%TMPJSON%.log" >nul
+if errorlevel 1 (
+  echo.
+  echo  The failure doesn't look like a database problem. Paste the log above to get it fixed.
+  goto :fail
+)
+echo.
+echo [..] The web service can't reach the database - repairing Postgres and retrying once...
+call :repairPostgres || goto :fail
+call railway service redeploy --service web --yes || goto :fail
+call :waitFor web 600
+if errorlevel 1 (
+  echo [X] Web still not healthy after repairing Postgres. Last deploy log lines:
+  call :showLogs web
+  goto :fail
+)
+
+:webOk
+echo [ok] Web is live
 
 echo [..] Deploying cron...
 call railway up --service cron --detach || goto :fail
 echo [ok] Cron uploaded ^(runs every 10 minutes^)
-
 
 echo.
 echo  Done.
@@ -181,11 +218,63 @@ if defined RW_DOMAIN echo  Open https://!RW_DOMAIN!
 echo  Sign in with your owner email. Without Resend, the sign-in link is in the
 echo  Railway web service logs ^(railway logs --service web^).
 echo.
-del "%TMPJSON%" >nul 2>&1
+del "%TMPJSON%" "%TMPJSON%.log" >nul 2>&1
 pause
 exit /b 0
 
 rem ============================================================================
+:waitFor
+rem %1 = service, %2 = timeout in seconds.
+rem exit 0 = latest deployment SUCCESS, 1 = failed / no deployment / timed out
+set "WF_LEFT=%~2"
+set "WF_LAST="
+:waitForLoop
+call railway deployment list --service %~1 --json > "%TMPJSON%" 2>nul
+set "WF_STATUS="
+for /f "delims=" %%s in ('node scripts\rw-json.mjs latest-status ^< "%TMPJSON%"') do set "WF_STATUS=%%s"
+if not defined WF_STATUS (
+  echo      %~1: no deployment yet
+  exit /b 1
+)
+if not "!WF_STATUS!"=="!WF_LAST!" echo      %~1: !WF_STATUS!
+set "WF_LAST=!WF_STATUS!"
+if "!WF_STATUS!"=="SUCCESS" exit /b 0
+if "!WF_STATUS!"=="SLEEPING" exit /b 0
+if "!WF_STATUS!"=="FAILED" exit /b 1
+if "!WF_STATUS!"=="CRASHED" exit /b 1
+if "!WF_STATUS!"=="REMOVED" exit /b 1
+if "!WF_STATUS!"=="SKIPPED" exit /b 1
+if !WF_LEFT! LEQ 0 (
+  echo      %~1: still !WF_STATUS! after %~2 seconds - giving up waiting
+  exit /b 1
+)
+ping -n 11 127.0.0.1 >nul
+set /a WF_LEFT-=10
+goto :waitForLoop
+
+:repairPostgres
+call railway service redeploy --service Postgres --yes >nul 2>&1 || (
+  call railway service redeploy --service Postgres --from-source --yes || (
+    echo [X] Could not redeploy Postgres.
+    call :showLogs Postgres
+    exit /b 1
+  )
+)
+call :waitFor Postgres 300
+if errorlevel 1 (
+  echo [X] Postgres did not come up. Last log lines:
+  call :showLogs Postgres
+  exit /b 1
+)
+echo [ok] Postgres repaired
+exit /b 0
+
+:showLogs
+rem %1 = service. Prints the last deploy log lines and keeps a copy for findstr.
+call railway logs --service %~1 --deployment --lines 60 > "%TMPJSON%.log" 2>&1
+type "%TMPJSON%.log"
+exit /b 0
+
 :listServices
 call railway service list --json > "%TMPJSON%" 2>nul
 if errorlevel 1 (
@@ -211,6 +300,6 @@ exit /b 0
 echo.
 echo  Setup stopped. Fix the problem above and run setup-railway.bat again -
 echo  it picks up where it left off.
-del "%TMPJSON%" >nul 2>&1
+del "%TMPJSON%" "%TMPJSON%.log" >nul 2>&1
 pause
 exit /b 1

@@ -7,6 +7,8 @@
  *   has-service <name>     exit 0 if a service called <name> exists
  *   has-key <KEY>          exit 0 if a variable KEY exists
  *   railway-domain         print the *.up.railway.app domain          (exit 1 if none)
+ *   latest-status          print status of the newest deployment (exit 1 if none)
+ *   latest-id              print id of the newest deployment     (exit 1 if none)
  *   gen-secret             print a random 32-byte base64url secret     (no stdin)
  *   version-ok <min> <v>   exit 0 if version v >= min                  (no stdin)
  *
@@ -89,6 +91,16 @@ switch (cmd) {
     const d = strs.find((s) => /\.up\.railway\.app$/i.test(s.replace(/^https?:\/\//, "").replace(/\/$/, "")));
     if (!d) process.exit(1);
     process.stdout.write(d.replace(/^https?:\/\//, "").replace(/\/$/, ""));
+    break;
+  }
+  case "latest-status":
+  case "latest-id": {
+    const STATUSES = /^(SUCCESS|FAILED|CRASHED|REMOVED|REMOVING|BUILDING|DEPLOYING|INITIALIZING|QUEUED|WAITING|SLEEPING|SKIPPED|NEEDS_APPROVAL)$/;
+    const deps = objs.filter((o) => typeof o.status === "string" && STATUSES.test(o.status.toUpperCase()) && typeof o.id === "string");
+    if (deps.length === 0) process.exit(1);
+    const time = (o) => Date.parse(o.createdAt ?? o.created_at ?? o.updatedAt ?? "") || 0;
+    deps.sort((a, b) => time(b) - time(a));
+    process.stdout.write(cmd === "latest-id" ? deps[0].id : deps[0].status.toUpperCase());
     break;
   }
   default:
