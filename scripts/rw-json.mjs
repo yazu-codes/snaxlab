@@ -63,7 +63,12 @@ const same = (a, b) => String(a ?? "").toLowerCase() === String(b ?? "").toLower
 
 switch (cmd) {
   case "project-id": {
-    const p = objs.find((o) => same(o.name, arg) && typeof o.id === "string");
+    // Only top-level entries are projects; nested ones are services/environments.
+    const top = Array.isArray(data)
+      ? data
+      : data?.projects?.edges ?? data?.projects ?? data?.data?.projects?.edges ?? [];
+    const list = (Array.isArray(top) ? top : []).map((x) => x?.node ?? x);
+    const p = list.find((o) => o && same(o.name, arg) && typeof o.id === "string");
     if (!p) process.exit(1);
     process.stdout.write(p.id);
     break;

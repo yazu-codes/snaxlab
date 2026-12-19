@@ -93,15 +93,17 @@ Tests: `npm test` (date, pro-rating, skip/extension and cutoff rules).
 
 Everything is in the repo:
 
-- **`.railway/railway.ts`** declares the infrastructure (Railway Infrastructure as Code): the `Postgres` database, the `web` service (build, migrations before each deploy, healthcheck, `snaxlab.bg` domain on port 8080) and the `cron` service (every 10 minutes: 17:00 reminders, 19:00 lock).
+- **`.railway/railway.ts`** declares the infrastructure (Railway Infrastructure as Code): the `Postgres` database, the `web` service (build, migrations before each deploy, healthcheck, port 8080 on its `*.up.railway.app` address) and the `cron` service (every 10 minutes: 17:00 reminders, 19:00 lock).
 - **`setup-railway.bat`** (Windows) does the whole setup and deploy. Double-click it, or run it from a terminal in the project folder. It is safe to run again, and each run:
   1. checks Node.js 22+ and installs or updates the Railway CLI (5.42.1+ needed for IaC);
   2. signs you in to Railway in the browser if needed;
   3. finds the `snaxlab` project, or creates it;
   4. checks the services `Postgres`, `web` and `cron`, and creates any that are missing;
-  5. runs `railway config apply` to set build/start commands, the cron schedule, variables and the custom domain. It refuses destructive changes;
+  5. runs `railway config apply` to set build/start commands, the cron schedule and variables. It refuses destructive changes;
   6. sets secrets only if missing: `AUTH_SECRET` (generated), `OWNER_EMAILS` (asked) and `RESEND_API_KEY` (asked, optional);
-  7. adds a `*.up.railway.app` address, deploys `web` (with build logs) and `cron`, and prints the DNS records for `snaxlab.bg`.
+  7. adds a `*.up.railway.app` address and deploys `web` (with build logs) and `cron`.
+
+The site runs on its Railway address for now. To add `snaxlab.bg` later, add it in the dashboard (web → Settings → Networking), set your DNS, and verify the domain in Resend so `EMAIL_FROM` can use it. Railway IaC can't register custom domains.
 
 Secrets are never written to the repo. `.railway/railway.ts` lists them under `variables.ignore`, so applying it never overwrites them. To change one later, use `railway variable set KEY=value --service web` or the dashboard.
 

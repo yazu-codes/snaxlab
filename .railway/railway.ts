@@ -11,9 +11,11 @@
  */
 import { defineRailway, empty, postgres, project, service } from "railway/iac";
 
-/** Public domain of the website. Change here, then point DNS at Railway. */
-const DOMAIN = "snaxlab.bg";
-const APP_URL = `https://${DOMAIN}`;
+/**
+ * The site runs on its Railway address (*.up.railway.app) for now.
+ * setup-railway.bat creates that address. A custom domain (snaxlab.bg) can be
+ * added later in the dashboard. Railway IaC can't register custom domains.
+ */
 
 /** Variables managed outside this file (by setup-railway.bat). */
 const WEB_SECRETS = ["AUTH_SECRET", "OWNER_EMAILS", "RESEND_API_KEY", "AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET", "CRON_SECRET"];
@@ -27,8 +29,8 @@ export default defineRailway(() => {
   const shared = {
     TZ: "Europe/Sofia",
     DATABASE_URL: db.env.DATABASE_URL,
-    APP_URL,
-    EMAIL_FROM: `SNAX Lab <hello@${DOMAIN}>`,
+    // Resend's shared test sender until a domain is verified in Resend.
+    EMAIL_FROM: "SNAX Lab <onboarding@resend.dev>",
   };
 
   // Code is uploaded by setup-railway.bat (`railway up`), so the
@@ -40,11 +42,11 @@ export default defineRailway(() => {
     start: "npm start",
     healthcheck: "/",
     healthcheckTimeout: 120,
-    domains: [DOMAIN],
     deploy: { restartPolicyType: "ON_FAILURE", restartPolicyMaxRetries: 5 },
     env: {
       ...shared,
-      PORT: "8080", // the custom domain routes to 8080
+      APP_URL: "https://${{RAILWAY_PUBLIC_DOMAIN}}", // this service's own Railway address
+      PORT: "8080", // the Railway address routes to 8080
       AUTH_TRUST_HOST: "true",
     },
   });
@@ -56,7 +58,10 @@ export default defineRailway(() => {
     build: "echo 'cron: no build step'",
     start: "npm run cron",
     deploy: { cronSchedule: "*/10 * * * *", restartPolicyType: "NEVER" },
-    env: shared,
+    env: {
+      ...shared,
+      APP_URL: `https://${web.env.RAILWAY_PUBLIC_DOMAIN}`, // links in reminder emails
+    },
   });
 
   return project("snaxlab", {

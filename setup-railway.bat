@@ -8,18 +8,16 @@ rem    2. signs you in to Railway if needed
 rem    3. finds the "snaxlab" project, or creates it
 rem    4. checks the services Postgres, web and cron, and creates any missing
 rem    5. applies .railway\railway.ts (build/start commands, cron schedule,
-rem       variables, snaxlab.bg domain)
+rem       variables)
 rem    6. sets secrets that aren't set yet (AUTH_SECRET is generated,
 rem       you are asked for your owner email and optional Resend key)
-rem    7. adds a *.up.railway.app address, deploys web and cron, and shows
-rem       the DNS records for snaxlab.bg
+rem    7. adds a *.up.railway.app address and deploys web and cron
 rem ============================================================================
 setlocal EnableExtensions EnableDelayedExpansion
 cd /d "%~dp0"
 
 set "PROJECT=snaxlab"
 set "ENVIRONMENT=production"
-set "DOMAIN=snaxlab.bg"
 set "TMPJSON=%TEMP%\snax-railway-%RANDOM%.json"
 
 echo.
@@ -176,14 +174,10 @@ echo [..] Deploying cron...
 call railway up --service cron --detach || goto :fail
 echo [ok] Cron uploaded ^(runs every 10 minutes^)
 
-echo.
-echo  DNS for %DOMAIN% - add these records at your domain registrar:
-echo  ---------------------------------------------------------------
-call railway domain status %DOMAIN% --service web
 
 echo.
 echo  Done.
-if defined RW_DOMAIN echo  Open https://!RW_DOMAIN! now, or https://%DOMAIN% once DNS is live.
+if defined RW_DOMAIN echo  Open https://!RW_DOMAIN!
 echo  Sign in with your owner email. Without Resend, the sign-in link is in the
 echo  Railway web service logs ^(railway logs --service web^).
 echo.
