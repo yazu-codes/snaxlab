@@ -1,0 +1,54 @@
+import Link from "next/link";
+import { requireUser } from "@/lib/guard";
+import { getT } from "@/lib/lang";
+import { doSignOut } from "@/app/actions";
+import { Logo } from "@/components/Logo";
+import { LangSwitch } from "@/components/LangSwitch";
+
+export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const user = await requireUser();
+  const { lang, d } = await getT();
+  const n = d.nav;
+  const links: [string, string][] = [];
+  if (user.role === "PARENT" || user.role === "OWNER") links.push(["/dashboard/family", n.family]);
+  if (user.role === "STAFF" || user.role === "OWNER")
+    links.push(["/dashboard/counter", n.counter], ["/dashboard/kitchen", n.kitchen]);
+  if (user.role === "OWNER")
+    links.push(
+      ["/dashboard/owner/daily", n.daily],
+      ["/dashboard/owner/menu", n.menu],
+      ["/dashboard/owner/payments", n.payments],
+      ["/dashboard/owner/members", n.members],
+      ["/dashboard/owner/calendar", n.calendar],
+      ["/dashboard/owner/sales", n.sales],
+      ["/dashboard/owner/settings", n.settings],
+    );
+  return (
+    <div className="min-h-screen">
+      <header className="no-print border-b border-line bg-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-3">
+          <Link href="/dashboard">
+            <Logo />
+          </Link>
+          <div className="flex items-center gap-3 text-sm">
+            <span className="hidden text-muted sm:inline">{user.email}</span>
+            <LangSwitch lang={lang} />
+            <form action={doSignOut}>
+              <button className="btn-ghost btn-sm">{n.signOut}</button>
+            </form>
+          </div>
+        </div>
+        {links.length > 1 && (
+          <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-5 pb-2 text-sm">
+            {links.map(([href, label]) => (
+              <Link key={href} href={href} className="whitespace-nowrap rounded-lg px-3 py-1.5 text-muted hover:bg-cream hover:text-ink">
+                {label}
+              </Link>
+            ))}
+          </nav>
+        )}
+      </header>
+      <main className="mx-auto max-w-6xl px-5 py-8">{children}</main>
+    </div>
+  );
+}
