@@ -7,7 +7,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-/** Thin client for the SNAX Lab reader API on Railway (/api/reader/*). */
+/** Thin client for the SNAX Lab reader API on Railway (the /api/reader endpoints). */
 class Api(private val server: String, private val token: String?) {
 
     class Unauthorized : Exception()
