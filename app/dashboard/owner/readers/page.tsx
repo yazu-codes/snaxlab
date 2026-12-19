@@ -62,12 +62,19 @@ export default async function Readers({ searchParams }: { searchParams: Promise<
                 </span>
               </div>
               {pending && (
-                <div className="mt-4 flex items-center gap-4 rounded-xl bg-cream p-4">
-                  <QR value={`${base}/reader?pair=${r.pairCode}`} size={120} />
-                  <div>
-                    <p className="text-xs text-muted">{R.pairCode}</p>
-                    <p className="font-mono text-2xl font-semibold tracking-widest">{r.pairCode}</p>
-                    <p className="mt-1 text-xs text-muted">{R.pairValid}</p>
+                <div className="mt-4 rounded-xl bg-cream p-4">
+                  <p className="text-xs text-muted">{R.pairCode}</p>
+                  <p className="font-mono text-2xl font-semibold tracking-widest">{r.pairCode}</p>
+                  <p className="mt-1 text-xs text-muted">{R.pairValid}</p>
+                  <div className="mt-3 flex flex-wrap gap-6">
+                    <figure className="text-center">
+                      <QR value={`snaxlab://pair?code=${r.pairCode}&server=${encodeURIComponent(base)}`} size={120} />
+                      <figcaption className="mt-1 text-xs text-muted">{R.qrApp}</figcaption>
+                    </figure>
+                    <figure className="text-center">
+                      <QR value={`${base}/reader?pair=${r.pairCode}`} size={120} />
+                      <figcaption className="mt-1 text-xs text-muted">{R.qrWeb}</figcaption>
+                    </figure>
                   </div>
                 </div>
               )}

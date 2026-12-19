@@ -1,0 +1,56 @@
+name: Android reader APK
+
+on:
+  push:
+    branches: [main]
+    paths: ["android/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      # Optional stable signing key (repo secrets SNAX_KEYSTORE_B64 + SNAX_KEYSTORE_PASSWORD).
+      # Without it the APK is signed with this run's debug key, and a newer APK
+      # can't be installed over an older one without uninstalling first.
+      - name: Decode signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.SNAX_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/snax.jks"
+            echo "SNAX_KEYSTORE=$RUNNER_TEMP/snax.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No signing key secret, using the debug key"
+          fi
+
+      - name: Build release APK
+        env:
+          SNAX_KEYSTORE_PASSWORD: ${{ secrets.SNAX_KEYSTORE_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.0.${{ github.run_number }}
+        run: gradle --no-daemon assembleRelease
+
+      - name: Rename
+        run: cp app/build/outputs/apk/release/app-release.apk "SNAX-Reader-1.0.${{ github.run_number }}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snax-reader-apk
+          path: android/SNAX-Reader-*.apk
