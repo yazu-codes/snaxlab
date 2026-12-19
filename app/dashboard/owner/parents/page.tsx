@@ -5,6 +5,8 @@ import { requireRole } from "@/lib/guard";
 import { getT } from "@/lib/lang";
 import { Flash } from "@/components/Flash";
 import { createParent } from "./actions";
+import { DemoButton } from "./DemoButton";
+import { DEMO_EMAIL } from "@/lib/demo";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +38,8 @@ export default async function Parents({
     .orderBy(asc(s.users.email))
     .limit(500);
 
+  const [demo] = await db.select({ id: s.users.id }).from(s.users).where(eq(s.users.email, DEMO_EMAIL));
+
   return (
     <div className="space-y-6">
       <div>
@@ -66,6 +70,8 @@ export default async function Parents({
           <button className="btn-primary">{A.create}</button>
         </form>
       </section>
+
+      <DemoButton d={d} demoParentId={demo?.id ?? null} />
 
       <form className="flex gap-2">
         <input name="q" defaultValue={sp.q} placeholder={A.search} className="input max-w-sm" />

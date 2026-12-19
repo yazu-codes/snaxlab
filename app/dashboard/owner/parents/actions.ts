@@ -277,3 +277,25 @@ export async function deleteSubscription(subId: string) {
   const parentId = (await parentOf(sub.memberId))!;
   redirect(`${path(parentId)}?saved=1#child-${sub.memberId}`);
 }
+
+// ---------- Demo family ----------
+
+export type DemoState = { ok?: boolean; removed?: boolean; email?: string; password?: string; lines?: string[]; notes?: string[]; error?: string } | null;
+
+/** "Create demo family" button: 1 parent, 3 children with allergies, subscriptions and meals. */
+export async function demoFamily(_prev: DemoState, f: FormData): Promise<DemoState> {
+  await requireRole("OWNER");
+  const { createDemo, removeDemo } = await import("@/lib/demo");
+  try {
+    if (f.get("mode") === "remove") {
+      const n = await removeDemo(db);
+      revalidatePath("/dashboard/owner/parents");
+      return { removed: n > 0 };
+    }
+    const r = await createDemo(db);
+    revalidatePath("/dashboard/owner/parents");
+    return { ok: true, ...r };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+}

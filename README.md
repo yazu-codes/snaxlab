@@ -121,9 +121,7 @@ Without Resend, sign-in links are printed in the web service logs (`railway logs
 
 ## Demo data
 
-`demo-data.bat` (after `setup-railway.bat`) creates a demo family on Railway: parent `demo.parent@snaxlab.test` (password printed) with three children. Мила has a gluten allergy and a paid subscription with meals chosen; Борис has milk and eggs allergies and a payment pending; Ема has no allergies, no subscription and one card purchase. It adds demo menu items and daily menus only if the menu is empty. Running it again replaces the family; `demo-data.bat remove` deletes it. Locally: `npm run demo` / `npm run demo -- --remove`.
-
-It connects through Postgres' public address if it has one; otherwise it runs inside the web service with `railway ssh`.
+*Owner → Parents → **Create demo family*** creates parent `demo.parent@snaxlab.test`, shows a random password once, and adds three children. Мила has a gluten allergy and a paid subscription with meals chosen. Борис has milk and eggs allergies and a payment pending. Ема has no allergies and no subscription, plus one card purchase. It adds a demo menu and daily menus only if your menu is empty. Pressing it again re-creates the family; *Remove demo family* deletes it with everything linked. From a terminal: `npm run demo` / `npm run demo -- --remove`.
 
 ## Branding
 
