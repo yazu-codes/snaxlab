@@ -14,6 +14,8 @@ Bakery platform: free membership cards, a monthly meal subscription for school k
 | Counter | staff | Tap NFC card / scan QR → card valid, allergies, today's meal, "Collected", record card purchases, new adult cards, link physical cards |
 | Kitchen | staff | Prep counts per item and per-child list with allergy flags, printable |
 | Owner | owner | Daily menu (up to 6 options + default), menu items & prices, payments (cash confirmation), members, closed days, sales, settings, staff roles |
+| Parents (owner) | owner | Create/edit/delete parents, set or generate their password, open their family view; per child: name, grade, allergies, preferences, favourites, move to another parent, active, new QR / unlink NFC, delete; subscriptions create/edit/delete; meal history and card purchases; meals can be changed after the cutoff |
+| Profile | everyone | Name, phone, language, own password (set / change / remove) |
 
 ### Business rules
 
@@ -22,7 +24,7 @@ Bakery platform: free membership cards, a monthly meal subscription for school k
 - If a pending payment is confirmed late, the period and amount are re-quoted from the next orderable day.
 - **Cutoff:** meals for a day can be chosen until 19:00 (configurable) the day before.
 - **Skip** before the cutoff → the subscription runs one school day longer (later months shift too, nothing is lost). Closing a day that's already paid does the same.
-- **No choice by the cutoff** → the default meal, or the first option safe for the child's allergies. If no option is safe, the kitchen list flags it.
+- **No choice by the cutoff** → a favourite item of the child that's on the menu and safe, else the default meal, else the first safe option. If no option is safe, the kitchen list flags it.
 - Items containing a child's allergens are **hidden** from that child. Allergy data needs the parent's consent tick (GDPR special-category data).
 - **Cards:** every member has a random `cardCode` (shown as QR) and an optional `nfcUid` for the physical chip. Neither holds personal data — only an ID.
 

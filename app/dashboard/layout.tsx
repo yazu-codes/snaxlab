@@ -11,8 +11,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const n = d.nav;
   const links: [string, string][] = [];
   if (user.role === "PARENT" || user.role === "OWNER") links.push(["/dashboard/family", n.family]);
+  if (user.role === "OWNER") links.push(["/dashboard/owner/parents", n.parents]);
   if (user.role === "STAFF" || user.role === "OWNER")
     links.push(["/dashboard/counter", n.counter], ["/dashboard/kitchen", n.kitchen]);
+  links.push(["/dashboard/profile", n.profile]);
   if (user.role === "OWNER")
     links.push(
       ["/dashboard/owner/daily", n.daily],
@@ -32,7 +34,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
             <Logo />
           </Link>
           <div className="flex items-center gap-3 text-sm">
-            <span className="hidden text-muted sm:inline">{user.email}</span>
+            <Link href="/dashboard/profile" className="hidden text-muted hover:text-ink sm:inline">
+              {user.email}
+            </Link>
             <LangSwitch lang={lang} />
             <form action={doSignOut}>
               <button className="btn-ghost btn-sm">{n.signOut}</button>

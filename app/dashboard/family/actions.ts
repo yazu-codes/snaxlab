@@ -19,6 +19,9 @@ function allergenIdsFrom(form: FormData) {
 
 export async function addChild(form: FormData) {
   const user = await requireUser();
+  // Owners adding from a parent's family view add to that parent.
+  const asParent = user.role === "OWNER" ? String(form.get("parentId") ?? "") : "";
+  const parentId = asParent || user.id;
   const data = childSchema.parse({
     firstName: form.get("firstName"),
     lastName: form.get("lastName") ?? "",
@@ -26,14 +29,15 @@ export async function addChild(form: FormData) {
   });
   const allergenIds = allergenIdsFrom(form);
   const consent = form.get("consent") === "on";
-  if (allergenIds.length > 0 && !consent) redirect("/dashboard/family?error=consent");
+  if (allergenIds.length > 0 && !consent)
+    redirect(asParent ? `/dashboard/family?parent=${asParent}&error=consent` : "/dashboard/family?error=consent");
 
   const [child] = await db
     .insert(s.members)
     .values({
       type: "CHILD",
       ...data,
-      parentId: user.id,
+      parentId,
       cardCode: newCardCode(),
       allergyConsentAt: allergenIds.length ? new Date() : null,
     })
@@ -59,7 +63,11 @@ export async function updateAllergies(memberId: string, form: FormData) {
 }
 
 export async function removeChild(memberId: string) {
-  const { user } = await requireOwnChild(memberId);
+  const { user, child } = await requireOwnChild(memberId);
+  if (user.role === "OWNER") {
+    await db.delete(s.members).where(and(eq(s.members.id, memberId), eq(s.members.type, "CHILD")));
+    redirect(child.parentId ? `/dashboard/owner/parents/${child.parentId}` : "/dashboard/owner/parents");
+  }
   await db.delete(s.members).where(and(eq(s.members.id, memberId), eq(s.members.parentId, user.id)));
   redirect("/dashboard/family");
 }
@@ -76,15 +84,27 @@ export async function subscribe(memberId: string, month: string) {
 }
 
 export async function pickMeal(memberId: string, date: string, menuItemId: string) {
-  await requireOwnChild(memberId);
-  const err = await chooseMeal(memberId, date, menuItemId);
+  const { user } = await requireOwnChild(memberId);
+  const err = await chooseMeal(memberId, date, menuItemId, user.role === "OWNER");
   if (err) redirect(`/dashboard/family/${memberId}?error=${err}`);
   revalidatePath(`/dashboard/family/${memberId}`);
 }
 
 export async function skip(memberId: string, date: string) {
-  await requireOwnChild(memberId);
-  const err = await skipDay(memberId, date);
+  const { user } = await requireOwnChild(memberId);
+  const err = await skipDay(memberId, date, user.role === "OWNER");
   if (err) redirect(`/dashboard/family/${memberId}?error=${err}`);
+  revalidatePath(`/dashboard/family/${memberId}`);
+}
+
+/** Parent (or owner) edits a child's preference notes and favourite items. */
+export async function updatePreferences(memberId: string, form: FormData) {
+  await requireOwnChild(memberId);
+  const preferences = String(form.get("preferences") ?? "").trim().slice(0, 500);
+  const favoriteIds = form.getAll("favorite").map(String).filter(Boolean);
+  await db.update(s.members).set({ preferences }).where(eq(s.members.id, memberId));
+  await db.delete(s.memberFavoriteItems).where(eq(s.memberFavoriteItems.memberId, memberId));
+  if (favoriteIds.length)
+    await db.insert(s.memberFavoriteItems).values(favoriteIds.map((menuItemId) => ({ memberId, menuItemId })));
   revalidatePath(`/dashboard/family/${memberId}`);
 }

@@ -23,7 +23,7 @@ export async function passwordSignIn(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
   try {
-    await signIn("admin-password", { email, password, redirect: false });
+    await signIn("password", { email, password, redirect: false });
   } catch {
     redirect("/login?error=password");
   }

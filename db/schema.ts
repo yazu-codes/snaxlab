@@ -33,6 +33,9 @@ export const users = pgTable("user", {
   role: roleEnum("role").notNull().default("PARENT"),
   lang: langEnum("lang").notNull().default("bg"),
   phone: text("phone"),
+  /** scrypt hash (lib/password.ts) for password sign-in; null = email link only. */
+  passwordHash: text("password_hash"),
+  passwordSetAt: timestamp("password_set_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -94,6 +97,8 @@ export const members = pgTable(
     nfcUid: text("nfc_uid").unique(),
     contact: text("contact"), // optional phone/email for adults
     allergyConsentAt: timestamp("allergy_consent_at"),
+    /** Free-text notes from the parent or owner, e.g. "no spicy, likes cheese". */
+    preferences: text("preferences").notNull().default(""),
     active: boolean("active").notNull().default(true),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
@@ -150,6 +155,20 @@ export const menuItemAllergens = pgTable(
       .references(() => allergens.id, { onDelete: "cascade" }),
   },
   (t) => [primaryKey({ columns: [t.menuItemId, t.allergenId] })],
+);
+
+/** Items a child likes. At the cutoff, a favourite on the day's menu beats the default. */
+export const memberFavoriteItems = pgTable(
+  "member_favorite_item",
+  {
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    menuItemId: text("menu_item_id")
+      .notNull()
+      .references(() => menuItems.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.memberId, t.menuItemId] })],
 );
 
 /** The options offered to subscribers on a given school day. */

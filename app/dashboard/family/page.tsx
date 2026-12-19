@@ -8,14 +8,18 @@ import { AllergenPicker } from "@/components/AllergenPicker";
 import { Flash } from "@/components/Flash";
 import { addChild } from "./actions";
 
-export default async function Family({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function Family({ searchParams }: { searchParams: Promise<{ error?: string; parent?: string }> }) {
   const user = await requireRole("PARENT", "OWNER");
   const { lang, d } = await getT();
-  const { error } = await searchParams;
+  const { error, parent } = await searchParams;
+  // Owners can open any parent's family exactly as the parent sees it.
+  const viewAs = user.role === "OWNER" && parent ? parent : null;
+  const familyId = viewAs ?? user.id;
+  const [viewed] = viewAs ? await db.select().from(s.users).where(eq(s.users.id, viewAs)) : [null];
   const today = sofiaNow().date;
 
   const [kids, allergens] = await Promise.all([
-    db.select().from(s.members).where(and(eq(s.members.parentId, user.id), eq(s.members.type, "CHILD"))).orderBy(asc(s.members.firstName)),
+    db.select().from(s.members).where(and(eq(s.members.parentId, familyId), eq(s.members.type, "CHILD"))).orderBy(asc(s.members.firstName)),
     db.select().from(s.allergens).orderBy(asc(s.allergens.code)),
   ]);
   const subs = kids.length
@@ -27,7 +31,15 @@ export default async function Family({ searchParams }: { searchParams: Promise<{
 
   return (
     <div className="space-y-8">
-      <h1 className="h1">{d.family.title}</h1>
+      <h1 className="h1">{viewed ? viewed.name || viewed.email : d.family.title}</h1>
+      {viewed && (
+        <Flash>
+          {d.admin.viewingAs}{" "}
+          <Link className="underline" href={`/dashboard/owner/parents/${viewed.id}`}>
+            {d.admin.editParent} →
+          </Link>
+        </Flash>
+      )}
       {error === "consent" && <Flash kind="error">{d.family.consentRequired}</Flash>}
 
       {kids.length === 0 ? (
@@ -71,6 +83,7 @@ export default async function Family({ searchParams }: { searchParams: Promise<{
       <section className="card max-w-2xl">
         <h2 className="h2">{d.family.addChild}</h2>
         <form action={addChild} className="mt-4 space-y-4">
+          {viewAs && <input type="hidden" name="parentId" value={viewAs} />}
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
               <label className="label">{d.family.firstName}</label>

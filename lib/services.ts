@@ -95,6 +95,14 @@ async function itemAllergenMap(itemIds: string[]) {
   return map;
 }
 
+export async function memberFavoriteIds(memberId: string) {
+  const rows = await db
+    .select({ id: s.memberFavoriteItems.menuItemId })
+    .from(s.memberFavoriteItems)
+    .where(eq(s.memberFavoriteItems.memberId, memberId));
+  return rows.map((r) => r.id);
+}
+
 // ---------- Daily menu ----------
 
 export async function getDailyMenu(date: ISODate) {
@@ -220,16 +228,17 @@ async function extendSubscription(memberId: string, subscriptionId: string) {
 
 export type OrderError = "AFTER_CUTOFF" | "NOT_SCHOOL_DAY" | "NOT_COVERED" | "UNSAFE_OR_UNAVAILABLE" | "ALREADY_SKIPPED";
 
-async function assertEditable(memberId: string, date: ISODate): Promise<OrderError | null> {
+/** `force` (owner only) ignores the cutoff, so the shop can fix orders any time. */
+async function assertEditable(memberId: string, date: ISODate, force = false): Promise<OrderError | null> {
   const [settings, closed] = await Promise.all([getSettings(), getClosedSet()]);
   if (!isSchoolDay(date, closed)) return "NOT_SCHOOL_DAY";
-  if (!isBeforeCutoff(date, settings.cutoffHour)) return "AFTER_CUTOFF";
+  if (!force && !isBeforeCutoff(date, settings.cutoffHour)) return "AFTER_CUTOFF";
   if (!(await paidCoverage(memberId, date))) return "NOT_COVERED";
   return null;
 }
 
-export async function chooseMeal(memberId: string, date: ISODate, menuItemId: string): Promise<OrderError | null> {
-  const err = await assertEditable(memberId, date);
+export async function chooseMeal(memberId: string, date: ISODate, menuItemId: string, force = false): Promise<OrderError | null> {
+  const err = await assertEditable(memberId, date, force);
   if (err) return err;
   const safe = await getSafeMenu(date, memberId);
   if (!safe.some((m) => m.id === menuItemId)) return "UNSAFE_OR_UNAVAILABLE";
@@ -240,6 +249,7 @@ export async function chooseMeal(memberId: string, date: ISODate, menuItemId: st
     .where(and(eq(s.mealOrders.memberId, memberId), eq(s.mealOrders.date, date)));
   // A skipped day has already been added to the end of the subscription.
   if (existing?.status === "SKIPPED") return "ALREADY_SKIPPED";
+  if (existing?.status === "COLLECTED") return "AFTER_CUTOFF";
   await db
     .insert(s.mealOrders)
     .values({ memberId, date, menuItemId, source: "CHOSEN", status: "PLANNED" })
@@ -251,8 +261,8 @@ export async function chooseMeal(memberId: string, date: ISODate, menuItemId: st
 }
 
 /** Skip a day before the cutoff → subscription runs one school day longer. */
-export async function skipDay(memberId: string, date: ISODate): Promise<OrderError | null> {
-  const err = await assertEditable(memberId, date);
+export async function skipDay(memberId: string, date: ISODate, force = false): Promise<OrderError | null> {
+  const err = await assertEditable(memberId, date, force);
   if (err) return err;
   const sub = (await paidCoverage(memberId, date))!;
   const [existing] = await db
@@ -306,7 +316,8 @@ export async function lockDay(date: ISODate) {
   for (const { member } of children) {
     if (has.has(member.id)) continue;
     const safe = await getSafeMenu(date, member.id);
-    const pick = safe.find((m) => m.isDefault) ?? safe[0];
+    const favs = new Set(await memberFavoriteIds(member.id));
+    const pick = safe.find((m) => favs.has(m.id)) ?? safe.find((m) => m.isDefault) ?? safe[0];
     if (!pick) noSafeOption++;
     await db
       .insert(s.mealOrders)

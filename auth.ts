@@ -43,13 +43,16 @@ const MagicLink: EmailConfig = {
 };
 
 /**
- * Password sign-in for the owner emails only (OWNER_EMAILS). The password is
- * never stored: ADMIN_PASSWORD_HASH holds a scrypt hash, set by
- * setup-railway.bat. Parents and staff keep using email links / Google.
+ * Password sign-in.
+ *  - Owner emails (OWNER_EMAILS) can use the shared admin password, stored
+ *    only as a hash in ADMIN_PASSWORD_HASH (set by setup-railway.bat).
+ *  - Anyone with their own password (users.password_hash: set by the parent
+ *    on their profile, or by the owner) can use that.
+ * Email links and Google keep working for everyone.
  */
-const AdminPassword = Credentials({
-  id: "admin-password",
-  name: "Admin password",
+const PasswordLogin = Credentials({
+  id: "password",
+  name: "Password",
   credentials: { email: {}, password: {} },
   async authorize(creds, req) {
     const email = String(creds?.email ?? "").trim().toLowerCase();
@@ -57,25 +60,29 @@ const AdminPassword = Credentials({
     const ip = req?.headers?.get?.("x-forwarded-for")?.split(",")[0]?.trim() ?? "?";
     const key = `${email}|${ip}`;
     if (!email || !password || tooManyAttempts(key)) return null;
-    const ok = ownerEmails.includes(email) && verifyPassword(password, process.env.ADMIN_PASSWORD_HASH);
+
+    let [u] = await db.select().from(s.users).where(eq(s.users.email, email));
+    const isOwnerEmail = ownerEmails.includes(email);
+    const ok =
+      (u?.passwordHash ? verifyPassword(password, u.passwordHash) : false) ||
+      (isOwnerEmail && verifyPassword(password, process.env.ADMIN_PASSWORD_HASH));
     if (!ok) {
       recordFailure(key);
       return null;
     }
     clearFailures(key);
-    let [u] = await db.select().from(s.users).where(eq(s.users.email, email));
     if (!u) [u] = await db.insert(s.users).values({ email, role: "OWNER", emailVerified: new Date() }).returning();
-    else if (u.role !== "OWNER") await db.update(s.users).set({ role: "OWNER" }).where(eq(s.users.id, u.id));
+    else if (isOwnerEmail && u.role !== "OWNER") await db.update(s.users).set({ role: "OWNER" }).where(eq(s.users.id, u.id));
     return { id: u.id, email: u.email, name: u.name };
   },
 });
 
-export const passwordLoginEnabled = Boolean(process.env.ADMIN_PASSWORD_HASH) && ownerEmails.length > 0;
+export const passwordLoginEnabled = true;
 export const googleEnabled = Boolean(process.env.AUTH_GOOGLE_ID);
 
 const providers = [
   MagicLink,
-  ...(passwordLoginEnabled ? [AdminPassword] : []),
+  PasswordLogin,
   ...(googleEnabled ? [Google({ allowDangerousEmailAccountLinking: true })] : []),
 ];
 

@@ -19,6 +19,7 @@ import {
   getSettings,
   liveAmount,
   memberAllergenIds,
+  memberFavoriteIds,
   memberSubscriptions,
   quoteForMonth,
 } from "@/lib/services";
@@ -26,7 +27,9 @@ import { AllergenPicker } from "@/components/AllergenPicker";
 import { Flash } from "@/components/Flash";
 import { QR } from "@/components/QR";
 import { ConfirmButton } from "@/components/ConfirmButton";
-import { pickMeal, removeChild, skip, subscribe, updateAllergies } from "../actions";
+import { pickMeal, removeChild, skip, subscribe, updateAllergies, updatePreferences } from "../actions";
+
+const status0 = (o: { order: { status: string } } | undefined) => o?.order.status;
 
 export default async function ChildPage({
   params,
@@ -37,16 +40,19 @@ export default async function ChildPage({
 }) {
   const { id } = await params;
   const { error } = await searchParams;
-  const { child } = await requireOwnChild(id);
+  const { child, user } = await requireOwnChild(id);
+  const isOwner = user.role === "OWNER";
   const { lang, d } = await getT();
   const C = d.child;
 
-  const [settings, closed, subs, allergens, mine] = await Promise.all([
+  const [settings, closed, subs, allergens, mine, favs, items] = await Promise.all([
     getSettings(),
     getClosedSet(),
     memberSubscriptions(child.id),
     db.select().from(s.allergens).orderBy(asc(s.allergens.code)),
     memberAllergenIds(child.id),
+    memberFavoriteIds(child.id),
+    db.select().from(s.menuItems).where(eq(s.menuItems.active, true)).orderBy(asc(s.menuItems.nameBg)),
   ]);
   const today = sofiaNow().date;
   const live = subs.filter((x) => x.status !== "CANCELLED");
@@ -89,7 +95,10 @@ export default async function ChildPage({
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <Link href="/dashboard/family" className="text-sm text-muted hover:text-ink">
+          <Link
+            href={isOwner && child.parentId ? `/dashboard/owner/parents/${child.parentId}` : "/dashboard/family"}
+            className="text-sm text-muted hover:text-ink"
+          >
             ← {d.common.back}
           </Link>
           <h1 className="h1 mt-1">
@@ -101,6 +110,7 @@ export default async function ChildPage({
         </div>
       </div>
       {errorText && <Flash kind="error">{errorText}</Flash>}
+      {isOwner && <Flash>{d.admin.ownerOverride}</Flash>}
       {error === "consent" && <Flash kind="error">{d.family.consentRequired}</Flash>}
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -117,7 +127,7 @@ export default async function ChildPage({
               <ul className="mt-4 divide-y divide-line">
                 {covered.map((day) => {
                   const o = orderBy.get(day);
-                  const editable = isBeforeCutoff(day, settings.cutoffHour);
+                  const editable = isOwner ? status0(orderBy.get(day)) !== "COLLECTED" : isBeforeCutoff(day, settings.cutoffHour);
                   const menu = menus.get(day) ?? [];
                   const status = o?.order.status;
                   return (
@@ -248,6 +258,33 @@ export default async function ChildPage({
                 <span className="badge bg-cream text-muted">{C.nfcNotLinked}</span>
               )}
             </p>
+          </section>
+
+          <section className="card">
+            <h2 className="h2">{d.admin.prefsTitle}</h2>
+            <form action={updatePreferences.bind(null, child.id)} className="mt-3 space-y-3">
+              <textarea
+                name="preferences"
+                rows={2}
+                maxLength={500}
+                defaultValue={child.preferences}
+                placeholder={d.admin.preferencesHint}
+                className="input"
+              />
+              <p className="text-xs text-muted">{d.admin.favorites}</p>
+              <div className="flex flex-wrap gap-2">
+                {items.map((it) => (
+                  <label
+                    key={it.id}
+                    className="flex cursor-pointer items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1 text-xs has-[:checked]:border-brand has-[:checked]:bg-brand/10"
+                  >
+                    <input type="checkbox" name="favorite" value={it.id} defaultChecked={favs.includes(it.id)} />
+                    {loc(it, "name", lang)}
+                  </label>
+                ))}
+              </div>
+              <button className="btn-ghost btn-sm">{d.common.save}</button>
+            </form>
           </section>
 
           <section className="card">
