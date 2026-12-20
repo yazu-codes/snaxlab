@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { nextDayNeedingChoice } from "@/lib/parentView";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -44,7 +45,8 @@ export async function addChild(form: FormData) {
     .returning();
   if (allergenIds.length)
     await db.insert(s.memberAllergens).values(allergenIds.map((allergenId) => ({ memberId: child.id, allergenId })));
-  redirect(`/dashboard/family/${child.id}`);
+  // Parents land back on "My children"; owners viewing a family stay in that view.
+  redirect(asParent ? `/dashboard/family?parent=${asParent}` : "/dashboard/family");
 }
 
 export async function updateAllergies(memberId: string, form: FormData) {
@@ -81,20 +83,23 @@ export async function subscribe(memberId: string, month: string) {
     redirect(`/dashboard/family/${memberId}?error=NO_SCHOOL_DAYS_LEFT`);
   }
   revalidatePath(`/dashboard/family/${memberId}`);
+  revalidatePath("/dashboard/family");
 }
 
 export async function pickMeal(memberId: string, date: string, menuItemId: string) {
-  const { user } = await requireOwnChild(memberId);
+  const { user, child } = await requireOwnChild(memberId);
   const err = await chooseMeal(memberId, date, menuItemId, user.role === "OWNER");
-  if (err) redirect(`/dashboard/family/${memberId}?error=${err}`);
-  revalidatePath(`/dashboard/family/${memberId}`);
+  if (err) redirect(`/dashboard/family/${memberId}?day=${date}&error=${err}`);
+  // Jump to the next day that still needs a choice, so parents can tap through the week.
+  const next = await nextDayNeedingChoice(child, date);
+  redirect(`/dashboard/family/${memberId}?day=${next ?? date}&saved=${date}`);
 }
 
 export async function skip(memberId: string, date: string) {
   const { user } = await requireOwnChild(memberId);
   const err = await skipDay(memberId, date, user.role === "OWNER");
-  if (err) redirect(`/dashboard/family/${memberId}?error=${err}`);
-  revalidatePath(`/dashboard/family/${memberId}`);
+  if (err) redirect(`/dashboard/family/${memberId}?day=${date}&error=${err}`);
+  redirect(`/dashboard/family/${memberId}?day=${date}`);
 }
 
 /** Parent (or owner) edits a child's preference notes and favourite items. */

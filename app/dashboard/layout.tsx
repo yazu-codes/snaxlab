@@ -26,6 +26,28 @@ export default async function DashboardLayout({ children }: { children: React.Re
       ["/dashboard/owner/readers", n.readers],
       ["/dashboard/owner/settings", n.settings],
     );
+  // Parents get a minimal header: logo (home), language, profile. Nothing else.
+  if (user.role === "PARENT") {
+    return (
+      <div className="min-h-screen">
+        <header className="no-print border-b border-line bg-white">
+          <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-3">
+            <Link href="/dashboard/family" aria-label={n.family}>
+              <Logo />
+            </Link>
+            <div className="flex items-center gap-2 text-sm">
+              <LangSwitch lang={lang} />
+              <Link href="/dashboard/profile" className="btn-ghost btn-sm">
+                {n.profile}
+              </Link>
+            </div>
+          </div>
+        </header>
+        <main className="mx-auto max-w-2xl px-4 py-6">{children}</main>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen">
       <header className="no-print border-b border-line bg-white">

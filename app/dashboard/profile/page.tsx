@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/guard";
 import { getT } from "@/lib/lang";
 import { Flash } from "@/components/Flash";
 import { removeOwnPassword, saveProfile, setOwnPassword } from "./actions";
+import { doSignOut } from "@/app/actions";
 
 export default async function Profile({
   searchParams,
@@ -64,6 +65,10 @@ export default async function Profile({
           </form>
         )}
       </section>
+
+      <form action={doSignOut}>
+        <button className="btn-ghost w-full">{d.parent.signOut}</button>
+      </form>
     </div>
   );
 }
